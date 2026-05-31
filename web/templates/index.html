@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — Hermes Blog Studio{% endblock %}
+{% block content %}
+<div class="p-6 max-w-6xl mx-auto">
+
+  <!-- Header -->
+  <div class="flex items-center justify-between mb-8">
+    <div>
+      <h1 class="text-2xl font-bold text-white">Dashboard</h1>
+      <p class="text-slate-400 text-sm mt-1">Your AI-powered Shopify blog command center</p>
+    </div>
+    <a href="/new" class="flex items-center gap-2 px-4 py-2 bg-brand-500 hover:bg-brand-600 text-white rounded-xl font-medium text-sm transition-colors shadow-lg shadow-brand-500/20">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+      New Blog Post
+    </a>
+  </div>
+
+  <!-- Connection banner -->
+  {% if connected %}
+  <div class="mb-6 p-4 rounded-xl bg-green-500/10 border border-green-500/30 flex items-center gap-3">
+    <svg class="w-5 h-5 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+    <span class="text-green-300 text-sm font-medium">Shopify store connected successfully!</span>
+  </div>
+  {% endif %}
+
+  {% if not configured %}
+  <div class="mb-6 p-5 rounded-xl bg-amber-500/10 border border-amber-500/30">
+    <div class="flex items-start gap-3">
+      <svg class="w-5 h-5 text-amber-400 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+      <div>
+        <p class="text-amber-300 font-medium text-sm">Shopify not connected yet</p>
+        <p class="text-amber-400/70 text-xs mt-1">Connect your store to start generating blog posts</p>
+      </div>
+    </div>
+    <div class="mt-4 flex gap-3">
+      <a href="/auth/shopify" class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-black rounded-lg text-sm font-semibold transition-colors">
+        Connect via OAuth
+      </a>
+      <a href="/settings" class="px-4 py-2 bg-white/5 hover:bg-white/10 text-white rounded-lg text-sm font-medium transition-colors border border-white/10">
+        Manual Setup
+      </a>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Stats row -->
+  {% if runs %}
+  <div class="grid grid-cols-4 gap-4 mb-8">
+    <div class="glass rounded-xl p-4">
+      <div class="text-2xl font-bold text-white">{{ runs|length }}</div>
+      <div class="text-xs text-slate-400 mt-1">Articles Generated</div>
+    </div>
+    <div class="glass rounded-xl p-4">
+      <div class="text-2xl font-bold text-brand-400">{{ runs|selectattr('word_count')|map(attribute='word_count')|sum|default(0) }}</div>
+      <div class="text-xs text-slate-400 mt-1">Total Words Written</div>
+    </div>
+    <div class="glass rounded-xl p-4">
+      <div class="text-2xl font-bold text-purple-400">5</div>
+      <div class="text-xs text-slate-400 mt-1">AI Agents Active</div>
+    </div>
+    <div class="glass rounded-xl p-4">
+      <div class="text-2xl font-bold text-green-400">{{ runs|length }}</div>
+      <div class="text-xs text-slate-400 mt-1">Drafts in Shopify</div>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Agent overview -->
+  <div class="mb-8">
+    <h2 class="text-sm font-semibold text-slate-400 uppercase tracking-wider mb-4">Pipeline Agents</h2>
+    <div class="grid grid-cols-5 gap-3">
+      {% for agent in [
+        {'icon':'🔍','name':'Researcher','desc':'Web search & fact gathering'},
+        {'icon':'📊','name':'SEO Auditor','desc':'Keywords & content strategy'},
+        {'icon':'✍️','name':'SEO Writer','desc':'Full article creation'},
+        {'icon':'🔬','name':'QA Analyst','desc':'Quality & accuracy review'},
+        {'icon':'⚖️','name':'Legal Checker','desc':'Brand & compliance check'},
+      ] %}
+      <div class="glass rounded-xl p-4 text-center hover:border-brand-500/40 transition-colors">
+        <div class="text-2xl mb-2">{{ agent.icon }}</div>
+        <div class="text-xs font-semibold text-white">{{ agent.name }}</div>
+        <div class="text-xs text-slate-500 mt-1">{{ agent.desc }}</div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Recent posts -->
+  {% if runs %}
+  <div>
+    <h2 class="text-sm font-semibold text-slate-400 uppercase tracking-wider mb-4">Recent Articles</h2>
+    <div class="space-y-3">
+      {% for run in runs[:10] %}
+      <div class="glass rounded-xl p-4 flex items-center justify-between hover:border-white/10 transition-colors group">
+        <div class="flex-1 min-w-0">
+          <div class="text-sm font-medium text-white truncate">{{ run.title }}</div>
+          <div class="flex items-center gap-4 mt-1">
+            <span class="text-xs text-slate-500">{{ run.run_id[:8] }}</span>
+            {% if run.word_count %}<span class="text-xs text-slate-500">{{ run.word_count }} words</span>{% endif %}
+            {% if run.primary_keyword %}<span class="text-xs text-brand-400">{{ run.primary_keyword }}</span>{% endif %}
+            {% if run.seo_score %}<span class="text-xs text-green-400">SEO: {{ run.seo_score }}</span>{% endif %}
+          </div>
+        </div>
+        <div class="flex items-center gap-2 ml-4 shrink-0">
+          {% if run.admin_url %}
+          <a href="{{ run.admin_url }}" target="_blank" class="px-3 py-1.5 text-xs font-medium text-slate-300 hover:text-white bg-white/5 hover:bg-white/10 rounded-lg transition-colors border border-white/5">
+            View in Shopify
+          </a>
+          {% endif %}
+          <button onclick="publishArticle('{{ run.run_id }}')"
+            class="px-3 py-1.5 text-xs font-medium text-white bg-green-600 hover:bg-green-500 rounded-lg transition-colors">
+            Publish
+          </button>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% else %}
+  <div class="glass rounded-2xl p-12 text-center">
+    <div class="text-4xl mb-4">✍️</div>
+    <div class="text-white font-semibold mb-2">No articles yet</div>
+    <div class="text-slate-400 text-sm mb-6">Create your first AI-powered blog post</div>
+    <a href="/new" class="inline-flex items-center gap-2 px-5 py-2.5 bg-brand-500 hover:bg-brand-600 text-white rounded-xl font-medium text-sm transition-colors">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+      Create First Post
+    </a>
+  </div>
+  {% endif %}
+</div>
+
+<script>
+async function publishArticle(runId) {
+  if (!confirm('Publish this article on Shopify?')) return;
+  try {
+    const r = await fetch(`/api/publish/${runId}`, { method:'POST' });
+    const d = await r.json();
+    if (d.ok) {
+      alert('✓ Published! ' + (d.url || ''));
+      location.reload();
+    } else { alert('Error: ' + JSON.stringify(d)); }
+  } catch(e) { alert('Error: ' + e); }
+}
+</script>
+{% endblock %}

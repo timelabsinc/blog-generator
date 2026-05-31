@@ -1,0 +1,318 @@
+{% extends "base.html" %}
+{% block title %}New Post — Hermes Blog Studio{% endblock %}
+{% block content %}
+<div class="h-full flex flex-col" x-data="blogPost()">
+
+  <!-- Top bar -->
+  <div class="px-6 py-4 border-b border-surface-border flex items-center justify-between shrink-0">
+    <div>
+      <h1 class="text-lg font-semibold text-white">New Blog Post</h1>
+      <p class="text-xs text-slate-500 mt-0.5">5-agent AI pipeline · research → SEO → write → QA → legal</p>
+    </div>
+    <div x-show="state === 'complete'" class="flex gap-3">
+      <a :href="result.admin_url" target="_blank"
+         class="px-4 py-2 text-sm font-medium text-slate-300 hover:text-white bg-white/5 hover:bg-white/10 rounded-xl border border-white/10 transition-colors">
+        Preview in Shopify
+      </a>
+      <button @click="publish()"
+        class="px-4 py-2 text-sm font-medium text-white bg-green-600 hover:bg-green-500 rounded-xl transition-colors shadow-lg shadow-green-500/20">
+        ✓ Publish to Store
+      </button>
+    </div>
+  </div>
+
+  <div class="flex-1 overflow-auto">
+    <div class="p-6 max-w-7xl mx-auto">
+
+      <!-- Input section (idle state) -->
+      <div x-show="state === 'idle'" class="max-w-2xl mx-auto mt-8">
+        <div class="glass rounded-2xl p-8 glow">
+          <div class="text-center mb-8">
+            <div class="text-5xl mb-4">✍️</div>
+            <h2 class="text-xl font-bold text-white">What do you want to write about?</h2>
+            <p class="text-slate-400 text-sm mt-2">Be specific for better results — include your audience, angle, or key benefit</p>
+          </div>
+
+          <div class="space-y-4">
+            <div>
+              <textarea
+                x-model="topic"
+                @keydown.enter.prevent="if(!$event.shiftKey) startGeneration()"
+                placeholder="e.g. best skincare routine for oily skin in summer 2025..."
+                rows="3"
+                class="w-full px-4 py-3 rounded-xl text-white placeholder-slate-600 text-sm resize-none outline-none focus:ring-2 focus:ring-brand-500/50 transition-all"
+                style="background:#13151f; border:1px solid #2a2d3e"
+              ></textarea>
+              <p class="text-xs text-slate-600 mt-1.5">Press Enter to generate · Shift+Enter for new line</p>
+            </div>
+
+            <!-- Example topics -->
+            <div>
+              <p class="text-xs text-slate-500 mb-2">Example topics:</p>
+              <div class="flex flex-wrap gap-2">
+                {% for ex in [
+                  'benefits of matcha tea for energy and focus',
+                  'how to style a minimalist living room on a budget',
+                  'best home office setup for remote workers 2025',
+                  'natural remedies for better sleep',
+                  '10 ways to reduce your carbon footprint at home',
+                ] %}
+                <button @click="topic = '{{ ex }}'"
+                  class="text-xs px-3 py-1.5 rounded-lg text-slate-400 hover:text-white transition-colors"
+                  style="background:#13151f; border:1px solid #2a2d3e">
+                  {{ ex }}
+                </button>
+                {% endfor %}
+              </div>
+            </div>
+
+            <button @click="startGeneration()" :disabled="!topic.trim()"
+              class="w-full py-3 bg-brand-500 hover:bg-brand-600 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold rounded-xl transition-colors text-sm shadow-lg shadow-brand-500/20">
+              Generate Blog Post
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pipeline view (running/complete) -->
+      <div x-show="state !== 'idle'" class="grid grid-cols-5 gap-3 mb-6">
+        <template x-for="agent in agents" :key="agent.id">
+          <div class="agent-card glass rounded-xl p-4 text-center"
+               :class="{'active': agent.status==='running', 'done': agent.status==='done', 'error': agent.status==='error'}">
+            <div class="text-2xl mb-2" x-text="agent.icon"></div>
+            <div class="text-xs font-semibold text-white" x-text="agent.name"></div>
+            <div class="text-xs text-slate-500 mt-1" x-text="agent.desc"></div>
+            <div class="mt-3 h-6 flex items-center justify-center">
+              <template x-if="agent.status === 'running'">
+                <div class="flex items-center gap-1.5">
+                  <div class="w-1.5 h-1.5 bg-brand-400 rounded-full pulse-ring"></div>
+                  <span class="text-xs text-brand-400">Processing…</span>
+                </div>
+              </template>
+              <template x-if="agent.status === 'done'">
+                <div class="flex items-center gap-1.5">
+                  <svg class="w-4 h-4 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+                  <span class="text-xs text-green-400" x-text="agent.elapsed ? agent.elapsed+'s' : 'Done'"></span>
+                </div>
+              </template>
+              <template x-if="agent.status === 'pending'">
+                <div class="w-8 h-1.5 shimmer rounded-full"></div>
+              </template>
+            </div>
+          </div>
+        </template>
+      </div>
+
+      <!-- Shopify upload step -->
+      <div x-show="state !== 'idle'" class="glass rounded-xl p-4 flex items-center gap-4 mb-6">
+        <div class="w-10 h-10 rounded-full flex items-center justify-center shrink-0"
+             :class="shopifyStep === 'running' ? 'bg-brand-500/20' : shopifyStep === 'done' ? 'bg-green-500/20' : 'bg-white/5'">
+          <span class="text-lg">🛍️</span>
+        </div>
+        <div class="flex-1">
+          <div class="text-sm font-medium text-white">Shopify — Push Draft</div>
+          <div class="text-xs text-slate-500">Create article in your store as an unpublished draft</div>
+        </div>
+        <div>
+          <template x-if="shopifyStep === 'running'">
+            <div class="flex items-center gap-1.5"><div class="w-1.5 h-1.5 bg-brand-400 rounded-full pulse-ring"></div><span class="text-xs text-brand-400">Uploading…</span></div>
+          </template>
+          <template x-if="shopifyStep === 'done'">
+            <div class="flex items-center gap-1.5"><svg class="w-4 h-4 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg><span class="text-xs text-green-400">Draft created</span></div>
+          </template>
+          <template x-if="shopifyStep === 'pending'">
+            <div class="w-8 h-1.5 shimmer rounded-full"></div>
+          </template>
+        </div>
+      </div>
+
+      <!-- Error display -->
+      <div x-show="errorMsg" class="glass rounded-xl p-4 mb-6 border border-red-500/30 bg-red-500/5">
+        <div class="text-sm font-medium text-red-400 mb-1">Pipeline Error</div>
+        <div class="text-xs text-red-300/70 font-mono" x-text="errorMsg"></div>
+        <button @click="state='idle'; errorMsg=''" class="mt-3 text-xs text-slate-400 hover:text-white underline">Try again</button>
+      </div>
+
+      <!-- Result panel -->
+      <div x-show="state === 'complete'" class="grid grid-cols-2 gap-6">
+
+        <!-- Left: metadata + scores -->
+        <div class="space-y-4">
+          <div class="glass rounded-xl p-5">
+            <h3 class="text-sm font-semibold text-slate-300 mb-4">Article Details</h3>
+            <div class="space-y-3">
+              <div>
+                <div class="text-xs text-slate-500 mb-1">Title</div>
+                <div class="text-sm font-semibold text-white" x-text="result.title"></div>
+              </div>
+              <div>
+                <div class="text-xs text-slate-500 mb-1">Meta Title</div>
+                <div class="text-xs text-slate-300" x-text="result.meta_title"></div>
+              </div>
+              <div>
+                <div class="text-xs text-slate-500 mb-1">Meta Description</div>
+                <div class="text-xs text-slate-300" x-text="result.meta_description"></div>
+              </div>
+              <div class="grid grid-cols-3 gap-3 pt-2">
+                <div class="text-center p-3 rounded-lg" style="background:#13151f">
+                  <div class="text-lg font-bold text-brand-400" x-text="result.word_count || '—'"></div>
+                  <div class="text-xs text-slate-500">Words</div>
+                </div>
+                <div class="text-center p-3 rounded-lg" style="background:#13151f">
+                  <div class="text-lg font-bold text-green-400" x-text="result.seo_score || '—'"></div>
+                  <div class="text-xs text-slate-500">SEO Score</div>
+                </div>
+                <div class="text-center p-3 rounded-lg" style="background:#13151f">
+                  <div class="text-lg font-bold text-purple-400" x-text="result.content_score || '—'"></div>
+                  <div class="text-xs text-slate-500">Quality</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="glass rounded-xl p-5">
+            <h3 class="text-sm font-semibold text-slate-300 mb-3">Tags & Keyword</h3>
+            <div class="text-xs text-brand-400 mb-2">Primary: <span x-text="result.primary_keyword" class="font-semibold"></span></div>
+            <div class="flex flex-wrap gap-1.5">
+              <template x-for="tag in (result.tags || [])">
+                <span class="text-xs px-2 py-1 rounded-md text-slate-300" style="background:#2a2d3e" x-text="tag"></span>
+              </template>
+            </div>
+          </div>
+
+          <div x-show="result.issues_fixed && result.issues_fixed.length" class="glass rounded-xl p-5">
+            <h3 class="text-sm font-semibold text-slate-300 mb-3">QA Fixes Applied</h3>
+            <ul class="space-y-1">
+              <template x-for="fix in (result.issues_fixed || []).slice(0,5)">
+                <li class="text-xs text-slate-400 flex items-start gap-2">
+                  <svg class="w-3 h-3 text-green-400 mt-0.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+                  <span x-text="fix"></span>
+                </li>
+              </template>
+            </ul>
+          </div>
+
+          <div class="glass rounded-xl p-5">
+            <h3 class="text-sm font-semibold text-slate-300 mb-3">Shopify Links</h3>
+            <div class="space-y-2">
+              <a :href="result.admin_url" target="_blank"
+                 class="flex items-center gap-2 text-xs text-brand-400 hover:text-brand-300 transition-colors">
+                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+                Edit in Shopify Admin
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: article preview -->
+        <div class="glass rounded-xl overflow-hidden">
+          <div class="px-5 py-3 border-b border-surface-border flex items-center justify-between">
+            <h3 class="text-sm font-semibold text-slate-300">Article Preview</h3>
+            <span class="text-xs text-slate-500">Rendered HTML</span>
+          </div>
+          <div class="p-5 overflow-auto prose-preview text-sm" style="max-height:70vh"
+               x-html="result.html_preview || ''"></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+function blogPost() {
+  return {
+    topic: '',
+    state: 'idle',   // idle | running | complete | error
+    errorMsg: '',
+    shopifyStep: 'pending',
+    runId: null,
+    result: {},
+    publishedUrl: null,
+    agents: [
+      { id:'research',  icon:'🔍', name:'Researcher',     desc:'Web search & facts',      status:'pending', elapsed:null },
+      { id:'seo_brief', icon:'📊', name:'SEO Auditor',    desc:'Keywords & structure',    status:'pending', elapsed:null },
+      { id:'draft',     icon:'✍️', name:'SEO Writer',     desc:'Full article creation',   status:'pending', elapsed:null },
+      { id:'qa',        icon:'🔬', name:'QA Analyst',     desc:'Quality review & fixes',  status:'pending', elapsed:null },
+      { id:'legal',     icon:'⚖️', name:'Legal Checker',  desc:'Brand & compliance',      status:'pending', elapsed:null },
+    ],
+
+    async startGeneration() {
+      if (!this.topic.trim()) return;
+      this.state = 'running';
+      this.errorMsg = '';
+      this.shopifyStep = 'pending';
+      this.agents.forEach(a => { a.status = 'pending'; a.elapsed = null; });
+
+      try {
+        const res = await fetch('/api/generate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ topic: this.topic }),
+        });
+        const { run_id } = await res.json();
+        this.runId = run_id;
+        this.listenSSE(run_id);
+      } catch(e) {
+        this.state = 'error';
+        this.errorMsg = e.toString();
+      }
+    },
+
+    listenSSE(runId) {
+      const es = new EventSource(`/api/stream/${runId}`);
+      es.onmessage = (e) => {
+        const ev = JSON.parse(e.data);
+        if (ev.type === 'ping') return;
+
+        if (ev.type === 'step_start') {
+          if (ev.step === 'shopify') {
+            this.shopifyStep = 'running';
+          } else {
+            const a = this.agents.find(x => x.id === ev.step);
+            if (a) a.status = 'running';
+          }
+        }
+        if (ev.type === 'step_done') {
+          if (ev.step === 'shopify') {
+            this.shopifyStep = 'done';
+          } else {
+            const a = this.agents.find(x => x.id === ev.step);
+            if (a) { a.status = 'done'; a.elapsed = ev.elapsed; }
+          }
+        }
+        if (ev.type === 'complete') {
+          this.result = ev.result;
+          this.state = 'complete';
+          es.close();
+        }
+        if (ev.type === 'error') {
+          this.errorMsg = ev.message;
+          this.state = 'error';
+          es.close();
+        }
+      };
+      es.onerror = () => {
+        if (this.state !== 'complete') {
+          this.errorMsg = 'Connection to server lost. The pipeline may still be running.';
+          this.state = 'error';
+        }
+        es.close();
+      };
+    },
+
+    async publish() {
+      if (!confirm('Publish this article on your Shopify store now?')) return;
+      try {
+        const r = await fetch(`/api/publish/${this.runId}`, { method:'POST' });
+        const d = await r.json();
+        if (d.ok) {
+          alert('✓ Published successfully!');
+          if (d.url) window.open(d.url, '_blank');
+        } else { alert('Error publishing: ' + JSON.stringify(d)); }
+      } catch(e) { alert('Publish error: ' + e); }
+    },
+  };
+}
+</script>
+{% endblock %}

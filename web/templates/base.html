@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}Hermes Blog Studio{% endblock %}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: { 50:'#f0f9ff', 100:'#e0f2fe', 500:'#0ea5e9', 600:'#0284c7', 700:'#0369a1', 900:'#0c4a6e' },
+            surface: { DEFAULT:'#0f1117', card:'#1a1d27', border:'#2a2d3e', input:'#13151f' }
+          },
+          fontFamily: { sans: ['Inter','system-ui','sans-serif'] }
+        }
+      }
+    }
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <script defer src="https://unpkg.com/alpinejs@3/dist/cdn.min.js"></script>
+  <style>
+    body { background:#0f1117; color:#e2e8f0; font-family:'Inter',sans-serif; }
+    .glass { background:rgba(26,29,39,0.8); backdrop-filter:blur(12px); border:1px solid rgba(255,255,255,0.06); }
+    .glow  { box-shadow:0 0 40px rgba(14,165,233,0.12); }
+    .agent-card { transition:all .3s ease; }
+    .agent-card.active { border-color:#0ea5e9; box-shadow:0 0 20px rgba(14,165,233,0.2); }
+    .agent-card.done   { border-color:#22c55e; }
+    .agent-card.error  { border-color:#ef4444; }
+    @keyframes pulse-ring { 0%{transform:scale(.95);box-shadow:0 0 0 0 rgba(14,165,233,.4)} 70%{transform:scale(1);box-shadow:0 0 0 8px rgba(14,165,233,0)} 100%{transform:scale(.95)} }
+    .pulse-ring { animation:pulse-ring 1.5s infinite; }
+    @keyframes shimmer { 0%{background-position:-200% 0} 100%{background-position:200% 0} }
+    .shimmer { background:linear-gradient(90deg,#1a1d27 25%,#2a2d3e 50%,#1a1d27 75%); background-size:200% 100%; animation:shimmer 1.5s infinite; }
+    .prose-preview h1,.prose-preview h2,.prose-preview h3 { font-weight:600; margin:1.2em 0 .5em; color:#f1f5f9; }
+    .prose-preview h2 { font-size:1.3rem; border-bottom:1px solid #2a2d3e; padding-bottom:.3em; }
+    .prose-preview h3 { font-size:1.1rem; color:#94a3b8; }
+    .prose-preview p  { margin:.6em 0; line-height:1.7; color:#cbd5e1; }
+    .prose-preview ul,.prose-preview ol { margin:.6em 0 .6em 1.5em; color:#cbd5e1; }
+    .prose-preview li { margin:.2em 0; }
+    .prose-preview strong { color:#f1f5f9; }
+    .prose-preview blockquote { border-left:3px solid #0ea5e9; padding-left:1em; color:#94a3b8; margin:1em 0; font-style:italic; }
+    .prose-preview .blog-cta { background:linear-gradient(135deg,#0ea5e920,#6366f120); border:1px solid #0ea5e940; border-radius:.5rem; padding:.8em 1.2em; }
+    ::-webkit-scrollbar { width:6px; } ::-webkit-scrollbar-track { background:#0f1117; } ::-webkit-scrollbar-thumb { background:#2a2d3e; border-radius:3px; }
+    .nav-link { @apply flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium text-slate-400 hover:text-white hover:bg-white/5 transition-colors; }
+    .nav-link.active { @apply text-white bg-brand-500/10 text-brand-400; }
+  </style>
+</head>
+<body class="h-full min-h-screen">
+
+<div class="flex h-full min-h-screen">
+  <!-- Sidebar -->
+  <aside class="w-56 shrink-0 border-r border-surface-border flex flex-col" style="background:#13151f">
+    <div class="p-4 border-b border-surface-border">
+      <div class="flex items-center gap-2">
+        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-brand-500 to-purple-600 flex items-center justify-center text-white font-bold text-sm">H</div>
+        <div>
+          <div class="text-sm font-semibold text-white">Hermes Blog</div>
+          <div class="text-xs text-slate-500">Studio</div>
+        </div>
+      </div>
+    </div>
+
+    <nav class="flex-1 p-3 space-y-1">
+      <a href="/" class="nav-link {% if request.path == '/' %}active{% endif %}">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+        Dashboard
+      </a>
+      <a href="/new" class="nav-link {% if request.path == '/new' %}active{% endif %}">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+        New Post
+      </a>
+      <a href="/history" class="nav-link {% if request.path == '/history' %}active{% endif %}">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        History
+      </a>
+      <a href="/settings" class="nav-link {% if request.path == '/settings' %}active{% endif %}">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+        Settings
+      </a>
+    </nav>
+
+    <div class="p-3 border-t border-surface-border">
+      <div class="text-xs text-slate-600 text-center">Powered by Hermes AI</div>
+    </div>
+  </aside>
+
+  <!-- Main content -->
+  <main class="flex-1 overflow-auto">
+    {% block content %}{% endblock %}
+  </main>
+</div>
+
+</body>
+</html>
