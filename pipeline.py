@@ -1,8 +1,10 @@
 """
-Blog Pipeline: orchestrates all 5 agents and handles Shopify publishing.
-Saves state after each step so runs can be inspected/resumed.
+Blog Pipeline: orchestrates 6 agents (research -> SEO audit -> write -> QA ->
+legal -> humanize) and drafts to Shopify. Saves state after each step so runs
+can be inspected/resumed. Draft-first by design: nothing goes live without a human.
 """
 import json
+import os
 import time
 import uuid
 from pathlib import Path
@@ -22,6 +24,7 @@ from agents import (
     SEOWriterAgent,
     QAAnalystAgent,
     LegalCheckerAgent,
+    HumanizerAgent,
 )
 
 console = Console()
@@ -78,6 +81,7 @@ def run_pipeline(topic: str, auto_publish: bool = False) -> dict:
     seo_writer = SEOWriterAgent(**kwargs)
     qa_analyst = QAAnalystAgent(**kwargs)
     legal_checker = LegalCheckerAgent(**kwargs)
+    humanizer = HumanizerAgent(**kwargs)
 
     steps = [
         ("1. Research", "research", lambda: researcher.run(topic, store_context)),
@@ -143,7 +147,17 @@ def run_pipeline(topic: str, auto_publish: bool = False) -> dict:
             legal_result = _agent_step(progress, task, "5. Legal Check", legal_checker.run, reviewed_article, store_context)
             _save_step(run_dir, "legal", legal_result)
 
-        final_article = legal_result.get("final_article", reviewed_article)
+        legal_article = legal_result.get("final_article", reviewed_article)
+
+        # Step 6: Humanize — the natural-voice pass (also strips AI tells).
+        cached = _load_step(run_dir, "humanized")
+        if cached:
+            final_article = cached
+            progress.update(task, description="[green]✓ 6. Humanize[/green] (cached)")
+        else:
+            final_article = _agent_step(progress, task, "6. Humanize", humanizer.run, legal_article, store_context)
+            _save_step(run_dir, "humanized", final_article)
+
         progress.update(task, description="[bold green]✓ All agents complete![/bold green]")
 
     # Save final
@@ -183,9 +197,16 @@ def run_pipeline(topic: str, auto_publish: bool = False) -> dict:
         border_style="green"
     ))
 
-    if auto_publish:
+    # Review-first safety: auto-publishing unreviewed AI content is a brand risk,
+    # so --publish is a no-op unless ALLOW_AUTOPUBLISH=1 is explicitly set.
+    if auto_publish and os.environ.get("ALLOW_AUTOPUBLISH") == "1":
         shopify.publish_article(article_id)
         console.print("[bold green]✓ Article published![/bold green]")
+    elif auto_publish:
+        console.print(
+            "[yellow]Auto-publish is off by default (review-first). Left as a Shopify "
+            "draft. Set ALLOW_AUTOPUBLISH=1 to override.[/yellow]"
+        )
 
     result = {
         "run_id": run_id,
